@@ -279,6 +279,24 @@ class Post:
         return None
 
     @staticmethod
+    def _duration_from_dash_manifest(manifest: Optional[str]) -> Optional[float]:
+        """Extract video duration in seconds from mediaPresentationDuration in a DASH manifest."""
+        if not manifest:
+            return None
+        match = re.search(
+            r'mediaPresentationDuration="P(?:(?:\d+Y)?(?:\d+M)?(?:\d+D)?)?T'
+            r'(?:(?P<hours>\d+(?:\.\d+)?)H)?(?:(?P<minutes>\d+(?:\.\d+)?)M)?(?:(?P<seconds>\d+(?:\.\d+)?)S)?"',
+            manifest,
+        )
+        if not match or not any(match.groupdict().values()):
+            return None
+        return (
+            float(match.group("hours") or 0) * 3600
+            + float(match.group("minutes") or 0) * 60
+            + float(match.group("seconds") or 0)
+        )
+
+    @staticmethod
     def _normalize_post_data(media: Dict[str, Any]) -> Dict[str, Any]:
         """Normalize a Polaris media item to a legacy-compatible node, preserving the source structure."""
         media_types = {1: "GraphImage", 2: "GraphVideo", 8: "GraphSidecar"}
@@ -303,7 +321,10 @@ class Post:
         pic_json["display_url"] = candidates[0]["url"] if candidates else None
         video_versions = media.get("video_versions") or []
         pic_json["video_url"] = video_versions[0]["url"] if video_versions else None
-        pic_json["video_duration"] = media.get("video_duration")
+        video_duration = media.get("video_duration")
+        if video_duration is None:
+            video_duration = Post._duration_from_dash_manifest(media.get("video_dash_manifest"))
+        pic_json["video_duration"] = video_duration
         pic_json["video_view_count"] = media.get("view_count")
         pic_json["video_play_count"] = media.get("play_count")
         caption = media.get("caption")
