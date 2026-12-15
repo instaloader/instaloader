@@ -21,8 +21,8 @@ import requests.utils
 from .exceptions import *
 from .http2 import HTTP2Adapter
 
-# Instagram rejects HTTP/1.1 requests to these hosts with "429 Too Many Requests",
-# so they are served by the HTTP/2 adapter. Media files are downloaded from the
+# Requests to these hosts go over HTTP/2, like a browser's, since Instagram has been
+# observed to reject HTTP/1.1 requests to them with "429 Too Many Requests". Media files are downloaded from the
 # CDN, which is left on the default transport.
 INSTAGRAM_HOSTS = ('https://www.instagram.com/', 'https://i.instagram.com/')
 
@@ -30,7 +30,7 @@ INSTAGRAM_HOSTS = ('https://www.instagram.com/', 'https://i.instagram.com/')
 def new_session() -> requests.Session:
     """Creates a :class:`requests.Session` that talks to Instagram over HTTP/2.
 
-    .. versionadded:: 4.15.4"""
+    .. versionadded:: 4.17"""
     session = requests.Session()
     for host in INSTAGRAM_HOSTS:
         session.mount(host, HTTP2Adapter())
