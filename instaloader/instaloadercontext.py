@@ -481,12 +481,22 @@ class InstaloaderContext:
         # Redirects are followed with GET. For a POST request, `params` is the request body and must not be
         # turned into query arguments.
         redirect_params = None if use_post else params
+        # Bound the chain the way requests itself does (Session.max_redirects, 30 by default):
+        # a self-redirecting endpoint would otherwise be followed forever, issuing requests
+        # until the server eventually answers with an error status.
+        max_redirects = getattr(sess, 'max_redirects', 30)
+        redirects = 0
         while resp.is_redirect:
             redirect_url = resp.headers['location']
             self.log('\nHTTP redirect from https://{0}/{1} to {2}'.format(host, path, redirect_url))
             self._raise_if_login_redirect(resp)
             if not redirect_url.startswith('https://{}/'.format(host)):
                 break
+            redirects += 1
+            if redirects > max_redirects:
+                raise ConnectionException(
+                    'Too many redirects (>{0}) when accessing https://{1}/{2}, '
+                    'last redirect to {3}'.format(max_redirects, host, path, redirect_url))
             resp = sess.get(redirect_url if redirect_url.endswith('/') else redirect_url + '/',
                             params=redirect_params, allow_redirects=False)
         return resp
