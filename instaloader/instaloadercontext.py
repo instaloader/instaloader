@@ -556,6 +556,10 @@ class InstaloaderContext:
         sess = session or self._session
         rate_limit_key = self._rate_limit_key(path, params, host)
         url = 'https://{0}/{1}'.format(host, path)
+        headers = {}
+        if host == 'www.instagram.com' and path.startswith('api/'):
+            # Identify as a fetch by the web app. Otherwise, api/v1 answers with HTML rather than with JSON.
+            headers = {'Sec-Fetch-Dest': 'empty', 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Site': 'same-origin'}
 
         # The failure we are currently retrying, if any. It drives the 429 backoff performed before the
         # next attempt, and tells us whether a ^C means "skip this query" rather than "abort everything".
@@ -570,9 +574,9 @@ class InstaloaderContext:
                 self._rate_controller.wait_before_query(rate_limit_key)
 
                 if use_post:
-                    resp = sess.post(url, data=params, allow_redirects=False)
+                    resp = sess.post(url, data=params, headers=headers, allow_redirects=False)
                 else:
-                    resp = sess.get(url, params=params, allow_redirects=False)
+                    resp = sess.get(url, params=params, headers=headers, allow_redirects=False)
 
                 self._raise_if_fatal_status(resp, host, path)
                 resp = self._follow_redirects(sess, resp, host, path, params, use_post)
@@ -620,8 +624,7 @@ class InstaloaderContext:
             if referer is not None:
                 tmpsession.headers['referer'] = urllib.parse.quote(referer)
             if lsd is not None:
-                tmpsession.headers.update({'x-fb-lsd': lsd, 'sec-fetch-dest': 'empty', 'sec-fetch-mode': 'cors',
-                                           'sec-fetch-site': 'same-origin'})
+                tmpsession.headers['x-fb-lsd'] = lsd
             yield tmpsession
 
     def _csrf_token(self) -> str:
