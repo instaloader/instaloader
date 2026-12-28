@@ -137,6 +137,8 @@ Supporters
   :align: center
 
   * - `@rocketapi-io <https://github.com/rocketapi-io>`__
+  * - `@getanyapi-com <https://github.com/getanyapi-com>`__
+  * - `@kkraiser <https://github.com/kkraiser>`__
 
 |
 
