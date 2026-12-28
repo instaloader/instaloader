@@ -54,7 +54,8 @@ class LatestStamps:
         """Renames a profile."""
         self._ensure_section(new_profile)
         for option in [self.PROFILE_ID, self.PROFILE_PIC, self.POST_TIMESTAMP,
-                       self.TAGGED_TIMESTAMP, self.IGTV_TIMESTAMP, self.STORY_TIMESTAMP]:
+                       self.TAGGED_TIMESTAMP, self.IGTV_TIMESTAMP, self.REELS_TIMESTAMP,
+                       self.STORY_TIMESTAMP]:
             if self.data.has_option(old_profile, option):
                 value = self.data.get(old_profile, option)
                 self.data.set(new_profile, option, value)
