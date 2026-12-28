@@ -230,12 +230,15 @@ class Post:
             "date": media["taken_at"],
             "caption": media["caption"].get("text") if media.get("caption") is not None else None,
             "title": media.get("title"),
-            "viewer_has_liked": media["has_liked"],
-            "edge_media_preview_like": {"count": media["like_count"]},
             "accessibility_caption": media.get("accessibility_caption"),
             "comments": media.get("comment_count"),
             "iphone_struct": media,
         }
+        # Missing for some media, e.g. saved ads. If omitted here, they are obtained from the full metadata on demand.
+        with suppress(KeyError):
+            fake_node["viewer_has_liked"] = media["has_liked"]
+        with suppress(KeyError):
+            fake_node["edge_media_preview_like"] = {"count": media["like_count"]}
         with suppress(KeyError):
             fake_node["display_url"] = media['image_versions2']['candidates'][0]['url']
         with suppress(KeyError, TypeError):
@@ -485,10 +488,10 @@ class Post:
     def owner_profile(self) -> 'Profile':
         """:class:`Profile` instance of the Post's owner."""
         if not self._owner_profile:
-            if 'username' in self._node['owner']:
+            if 'username' in self._node.get('owner', {}):
                 owner_struct = self._node['owner']
             else:
-                # Sometimes, the 'owner' structure does not contain the username, only the user's ID.  In that case,
+                # Sometimes, the 'owner' structure is missing or does not contain the username.  In that case,
                 # this call triggers downloading of the complete Post metadata struct, where the owner username
                 # is contained.
                 # Note that we cannot use Profile.from_id() here since that would lead us into a recursion.
