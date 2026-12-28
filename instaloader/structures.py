@@ -1498,22 +1498,20 @@ class Profile:
             web_api=True,
         )
 
-    def get_saved_posts(self) -> NodeIterator[Post]:
-        """Get Posts that are marked as saved by the user.
-
-        :rtype: NodeIterator[Post]"""
+    def get_saved_posts(self) -> Iterator[Post]:
+        """Get Posts that are marked as saved by the user."""
 
         if self.username != self._context.username:
             raise LoginRequiredException(f"Login as {self.username} required to get that profile's saved posts.")
 
-        return NodeIterator(
-            self._context,
-            'f883d95537fbcd400f466f63d42bd8a1',
-            lambda d: d['data']['user']['edge_saved_media'],
-            lambda n: Post(self._context, n),
-            {'id': self.userid},
-            'https://www.instagram.com/{0}/'.format(self.username),
-        )
+        params: Dict[str, Any] = {}
+        while True:
+            data = self._context.get_json("api/v1/feed/saved/posts/", params=params)
+            for item in data["items"]:
+                yield Post.from_iphone_struct(self._context, item["media"])
+            if not (data.get("more_available") and data.get("next_max_id")):
+                break
+            params = {"max_id": data["next_max_id"]}
 
     def get_tagged_posts(self) -> NodeIterator[Post]:
         """Retrieve all posts where a profile is tagged.

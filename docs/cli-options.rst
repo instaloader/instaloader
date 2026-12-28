@@ -289,7 +289,6 @@ How to Download
     - Profile posts,
     - Profile IGTV posts (:option:`--igtv`),
     - Profile tagged posts (:option:`--tagged`),
-    - Saved posts (``:saved``),
     - Hashtags.
 
    This feature is enabled by default for targets where it is supported;
