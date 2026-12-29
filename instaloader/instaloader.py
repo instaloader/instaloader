@@ -639,8 +639,6 @@ class Instaloader:
         """
         if filename is None:
             filename = get_default_session_filename(username)
-            if not os.path.exists(filename):
-                filename = get_legacy_session_filename(username)
         with open(filename, 'rb') as sessionfile:
             self.context.load_session_from_file(username, sessionfile)
             self.context.log("Loaded session from %s." % filename)
