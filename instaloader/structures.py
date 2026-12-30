@@ -1083,11 +1083,12 @@ class Profile:
             ).get('data', {}).get('user')
         except QueryReturnedNotFoundException:
             user = None
-        if user and user.get('username'):
-            profile = cls(context, cls._normalize_profile_data(user))
-        else:
+        if not user or not user.get('username'):
             raise ProfileNotExistsException("No profile found, the user may have blocked you (ID: " +
                                             str(profile_id) + ").")
+        node = cls._normalize_profile_data(user)
+        cls._validate_profile_metadata(node, profile_id)
+        profile = cls(context, node)
         context.profile_id_cache[profile_id] = profile
         return profile
 
@@ -1127,16 +1128,29 @@ class Profile:
             json_node['iphone_struct'] = self._iphone_struct_
         return json_node
 
+    @staticmethod
+    def _validate_profile_metadata(node: Dict[str, Any], expected_id: Union[int, str]) -> None:
+        # A profile can change its username, but its user ID must stay the same.
+        if str(node.get('id')) != str(expected_id):
+            raise BadResponseException(f"Profile metadata does not match the requested user ID {expected_id}.")
+        username = node.get('username')
+        if not isinstance(username, str) or not username.strip():
+            raise BadResponseException(f"Missing username in profile metadata for user ID {expected_id}.")
+
     def _obtain_metadata(self):
         try:
             if not self._has_full_metadata:
+                user_id = self._node.get('id') or self._node.get('pk')
+                if user_id is None or not re.fullmatch(r'[1-9][0-9]*', str(user_id)):
+                    raise BadResponseException("Cannot load profile metadata without a valid user ID.")
                 if not self._context.is_logged_in:
                     # Instagram refuses the GraphQL profile query and web_profile_info when
                     # not logged in, so take the profile from its page.
-                    self._node, self._page_user = self._from_page(self._context, self.username)
+                    node, page_user = self._from_page(self._context, self.username)
+                    self._validate_profile_metadata(node, user_id)
+                    self._node, self._page_user = node, page_user
                     self._has_full_metadata = True
                     return
-                user_id = self._node.get('id') or self._node.get('pk')
                 variables = {
                     "id": str(user_id),
                     "render_surface": "PROFILE",
@@ -1152,7 +1166,9 @@ class Profile:
                 user_data = data.get('data', {}).get('user')
                 if user_data is None:
                     raise ProfileNotExistsException('Profile {} does not exist.'.format(self.username))
-                self._node = self._normalize_profile_data(user_data)
+                node = self._normalize_profile_data(user_data)
+                self._validate_profile_metadata(node, user_id)
+                self._node = node
                 self._has_full_metadata = True
         except (QueryReturnedNotFoundException, KeyError) as err:
             top_search_results = TopSearchResults(self._context, self.username)
