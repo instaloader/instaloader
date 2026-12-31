@@ -688,10 +688,11 @@ class Post:
                 self._context.error(f"Warning: Unable to fetch video from graphql of {self}: {err}")
             if self._context.iphone_support and self._context.is_logged_in:
                 try:
-                    version_urls.extend(version['url'] for version in self._iphone_struct['video_versions'])
+                    version_urls.extend(version['url'] for version in self._iphone_struct['video_versions'] or [])
                 except (InstaloaderException, KeyError, IndexError) as err:
                     self._context.error(f"Unable to fetch high-quality video version of {self}: {err}")
-            version_urls = list(dict.fromkeys(version_urls))
+            # The URL is None if the video is not available, e.g. because it was removed from the post.
+            version_urls = list(dict.fromkeys(url for url in version_urls if url))
             if len(version_urls) == 0:
                 return None
             if len(version_urls) == 1:

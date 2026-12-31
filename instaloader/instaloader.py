@@ -784,8 +784,14 @@ class Instaloader:
 
         # Download video if desired
         if post.is_video and self.download_videos:
-            downloaded &= (not _already_downloaded(filename + ".mp4") and
-                           self.download_pic(filename=filename, url=post.video_url, mtime=post.date_local))
+            if _already_downloaded(filename + ".mp4"):
+                downloaded = False
+            else:
+                post_video_url = post.video_url
+                if post_video_url is not None:
+                    downloaded &= self.download_pic(filename=filename, url=post_video_url, mtime=post.date_local)
+                else:
+                    self.context.error("No video URL available for {}.".format(post))
 
         # Download geotags if desired
         if self.download_geotags and post.location:
