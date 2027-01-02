@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from lzma import LZMAError
 from typing import Any, Callable, Dict, Iterable, Iterator, NamedTuple, Optional, Tuple, TypeVar
 
-from .exceptions import InvalidArgumentException
+from .exceptions import BadResponseException, InvalidArgumentException
 from .instaloadercontext import InstaloaderContext
 
 class FrozenNodeIterator(NamedTuple):
@@ -121,11 +121,15 @@ class NodeIterator(Iterator[T]):
             pagination_variables['before'] = None
             pagination_variables['first'] = NodeIterator._graphql_page_length
             pagination_variables['last'] = None
-        data = self._edge_extractor(
-            self._context.doc_id_graphql_query(
-                doc_id, {**self._query_variables, **pagination_variables}, self._query_referer, self._web_api
-            )
+        response = self._context.doc_id_graphql_query(
+            doc_id, {**self._query_variables, **pagination_variables}, self._query_referer, self._web_api
         )
+        try:
+            data = self._edge_extractor(response)
+        except (KeyError, TypeError) as err:
+            raise BadResponseException("GraphQL response did not contain the requested data.") from err
+        if data is None:
+            raise BadResponseException("GraphQL response did not contain the requested data.")
         self._best_before = datetime.now() + NodeIterator._shelf_life
         return data
 
