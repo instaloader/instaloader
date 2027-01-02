@@ -342,7 +342,7 @@ class InstaloaderContext:
         try:
             resp_json = login.json()
 
-        except json.decoder.JSONDecodeError as err:
+        except requests.exceptions.JSONDecodeError as err:
             raise LoginException(
                 "Login error: JSON decode fail, {} - {}.".format(login.status_code, login.reason)
             ) from err
@@ -420,7 +420,7 @@ class InstaloaderContext:
     @staticmethod
     def _response_error(resp: requests.Response) -> str:
         extra_from_json: Optional[str] = None
-        with suppress(json.decoder.JSONDecodeError):
+        with suppress(requests.exceptions.JSONDecodeError):
             resp_json = resp.json()
             if "status" in resp_json:
                 extra_from_json = (
@@ -494,7 +494,7 @@ class InstaloaderContext:
     def _raise_for_status(self, resp: requests.Response) -> None:
         """Translate an unsuccessful HTTP status code into the corresponding exception."""
         if resp.status_code == 400:
-            with suppress(json.decoder.JSONDecodeError):
+            with suppress(requests.exceptions.JSONDecodeError):
                 if resp.json().get("message") in [
                     "feedback_required",
                     "checkpoint_required",
