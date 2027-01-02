@@ -239,7 +239,7 @@ class Post:
             fake_node["viewer_has_liked"] = media["has_liked"]
         with suppress(KeyError):
             fake_node["edge_media_preview_like"] = {"count": media["like_count"]}
-        with suppress(KeyError):
+        with suppress(KeyError, IndexError):
             fake_node["display_url"] = media['image_versions2']['candidates'][0]['url']
         with suppress(KeyError, TypeError):
             fake_node["video_url"] = media['video_versions'][-1]['url']
@@ -541,14 +541,19 @@ class Post:
     @property
     def url(self) -> str:
         """URL of the picture / video thumbnail of the post"""
-        if self.typename == "GraphImage" and self._context.iphone_support and self._context.is_logged_in:
+        display_url = self._node.get("display_url") or self._node.get("display_src")
+        # For some old videos, only the iPhone API returns a thumbnail.
+        if ((self.typename == "GraphImage" or not display_url) and
+                self._context.iphone_support and self._context.is_logged_in):
             try:
                 orig_url = self._iphone_struct['image_versions2']['candidates'][0]['url']
                 url = re.sub(r'([?&])se=\d+&?', r'\1', orig_url).rstrip('&')
                 return url
             except (InstaloaderException, KeyError, IndexError) as err:
                 self._context.error(f"Unable to fetch high quality image version of {self}: {err}")
-        return self._node["display_url"] if "display_url" in self._node else self._node["display_src"]
+        if not display_url:
+            raise BadResponseException(f"No picture URL available for {self}.")
+        return display_url
 
     @property
     def typename(self) -> str:
@@ -683,10 +688,11 @@ class Post:
                 self._context.error(f"Warning: Unable to fetch video from graphql of {self}: {err}")
             if self._context.iphone_support and self._context.is_logged_in:
                 try:
-                    version_urls.extend(version['url'] for version in self._iphone_struct['video_versions'])
+                    version_urls.extend(version['url'] for version in self._iphone_struct['video_versions'] or [])
                 except (InstaloaderException, KeyError, IndexError) as err:
                     self._context.error(f"Unable to fetch high-quality video version of {self}: {err}")
-            version_urls = list(dict.fromkeys(version_urls))
+            # The URL is None if the video is not available, e.g. because it was removed from the post.
+            version_urls = list(dict.fromkeys(url for url in version_urls if url))
             if len(version_urls) == 0:
                 return None
             if len(version_urls) == 1:
