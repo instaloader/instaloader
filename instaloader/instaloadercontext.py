@@ -630,7 +630,7 @@ class InstaloaderContext:
     def _csrf_token(self) -> str:
         """The csrftoken cookie value, requesting the start page once if we do not have one yet."""
         def token_from_cookies() -> Optional[str]:
-            return next((c.value for c in self._session.cookies if c.name == 'csrftoken' and c.value), None)
+            return requests.utils.dict_from_cookiejar(self._session.cookies).get('csrftoken') or None
         csrf = token_from_cookies()
         if csrf:
             return csrf
