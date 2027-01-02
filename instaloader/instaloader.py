@@ -169,8 +169,10 @@ class _PostPathFormatter(_ArbitraryItemFormatter):
             ret = ret.replace('\\', '\ufe68').replace('|', '\uff5c').replace('?', '\ufe16').replace('*', '\uff0a')
             ret = ret.replace('\n', ' ').replace('\r', ' ')
             root, ext = os.path.splitext(ret)
-            if root.upper() in _PostPathFormatter.RESERVED:
-                root += '_'
+            # Windows also reserves device names followed by multiple extensions.
+            stem, dot, remainder = root.partition('.')
+            if stem.upper() in _PostPathFormatter.RESERVED:
+                root = stem + '_' + dot + remainder
             if ext == '.':
                 ext = '\u2024'
             ret = root + ext
